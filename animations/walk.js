@@ -127,32 +127,37 @@ export function createWalkAnimation(skeleton, hipPos, markerPositions, mesh) {
     const qAbductL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -armAbduction));
     const qAbductR = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, armAbduction));
     
-    // The final "arms down" pose will be slightly out from the body
-    const qDownAbductedL = qAbductL.clone().multiply(qDownL);
-    const qDownAbductedR = qAbductR.clone().multiply(qDownR);
-    
-    // Swing rotations are now applied relative to this abducted pose
+    // Swing rotations are defined in the shoulder's local space from T-Pose
     const qSwingL_Forward = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -armSwingAngle));
     const qSwingL_Back = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, armSwingAngle));
     const qSwingR_Forward = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -armSwingAngle));
     const qSwingR_Back = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, armSwingAngle));
 
+    // Compose final rotations for each keyframe: R_final = R_down * R_swing * R_abduct
+    const qR_Fwd = qDownR.clone().multiply(qSwingR_Forward.clone().multiply(qAbductR));
+    const qR_Mid = qDownR.clone().multiply(qAbductR); // No swing
+    const qR_Back = qDownR.clone().multiply(qSwingR_Back.clone().multiply(qAbductR));
+
+    const qL_Fwd = qDownL.clone().multiply(qSwingL_Forward.clone().multiply(qAbductL));
+    const qL_Mid = qDownL.clone().multiply(qAbductL); // No swing
+    const qL_Back = qDownL.clone().multiply(qSwingL_Back.clone().multiply(qAbductL));
+
     // Right arm swings forward with left leg
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${shoulderR.name}.quaternion`, walkTimes, [
-        ...qSwingR_Forward.clone().multiply(qDownAbductedR).toArray(),
-        ...qDownAbductedR.toArray(),
-        ...qSwingR_Back.clone().multiply(qDownAbductedR).toArray(),
-        ...qDownAbductedR.toArray(),
-        ...qSwingR_Forward.clone().multiply(qDownAbductedR).toArray(),
+        ...qR_Fwd.toArray(),
+        ...qR_Mid.toArray(),
+        ...qR_Back.toArray(),
+        ...qR_Mid.toArray(),
+        ...qR_Fwd.toArray(),
     ], interpolation));
 
     // Left arm swings opposite
     walkTracks.push(new THREE.QuaternionKeyframeTrack(`${shoulderL.name}.quaternion`, walkTimes, [
-        ...qSwingL_Back.clone().multiply(qDownAbductedL).toArray(),
-        ...qDownAbductedL.toArray(),
-        ...qSwingL_Forward.clone().multiply(qDownAbductedL).toArray(),
-        ...qDownAbductedL.toArray(),
-        ...qSwingL_Back.clone().multiply(qDownAbductedL).toArray(),
+        ...qL_Back.toArray(),
+        ...qL_Mid.toArray(),
+        ...qL_Fwd.toArray(),
+        ...qL_Mid.toArray(),
+        ...qL_Back.toArray(),
     ], interpolation));
 
     // Slight elbow bends during walk

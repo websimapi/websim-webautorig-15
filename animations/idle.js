@@ -34,33 +34,33 @@ export function createIdleAnimation(skeleton, hipPos, markerPositions, mesh) {
     const qAbductL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -armAbduction));
     const qAbductR = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, armAbduction));
 
-    // The final "down" pose includes the safe abduction
-    const qDownAbductedL = qAbductL.clone().multiply(qDownL);
-    const qDownAbductedR = qAbductR.clone().multiply(qDownR);
-
-    // Subtle arm sway around Z while keeping them down
+    // Subtle arm sway around Z-axis, applied before the 'down' rotation
     const armSwayAngle = Math.PI / 36; // ~5 degrees
     const qSwayL_Pos = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, +armSwayAngle));
     const qSwayL_Neg = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -armSwayAngle));
     const qSwayR_Pos = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, +armSwayAngle));
     const qSwayR_Neg = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -armSwayAngle));
+    const qSway_Neutral = new THREE.Quaternion(); // Identity
 
-    // Compose: sway * abducted-down to keep sway relative to the "arms-down" base orientation
-    const qL0 = qDownAbductedL.clone();
-    const qL1 = qSwayL_Pos.clone().multiply(qDownAbductedL);
-    const qL2 = qDownAbductedL.clone();
-    const qL3 = qSwayL_Neg.clone().multiply(qDownAbductedL);
-    const qL4 = qDownAbductedL.clone();
+    // Compose final rotations for each keyframe: R_final = R_down * R_swing * R_abduct
+    const buildLeftQuat = (qSway) => qDownL.clone().multiply(qSway.clone().multiply(qAbductL));
+    const buildRightQuat = (qSway) => qDownR.clone().multiply(qSway.clone().multiply(qAbductR));
+
+    const qL0 = buildLeftQuat(qSway_Neutral);
+    const qL1 = buildLeftQuat(qSwayL_Pos);
+    const qL2 = buildLeftQuat(qSway_Neutral);
+    const qL3 = buildLeftQuat(qSwayL_Neg);
+    const qL4 = buildLeftQuat(qSway_Neutral);
 
     tracks.push(new THREE.QuaternionKeyframeTrack(`${shoulderL.name}.quaternion`, idleTimes, [
         ...qL0.toArray(), ...qL1.toArray(), ...qL2.toArray(), ...qL3.toArray(), ...qL4.toArray()
     ], interpolation));
 
-    const qR0 = qDownAbductedR.clone();
-    const qR1 = qSwayR_Neg.clone().multiply(qDownAbductedR);
-    const qR2 = qDownAbductedR.clone();
-    const qR3 = qSwayR_Pos.clone().multiply(qDownAbductedR);
-    const qR4 = qDownAbductedR.clone();
+    const qR0 = buildRightQuat(qSway_Neutral);
+    const qR1 = buildRightQuat(qSwayR_Neg);
+    const qR2 = buildRightQuat(qSway_Neutral);
+    const qR3 = buildRightQuat(qSwayR_Pos);
+    const qR4 = buildRightQuat(qSway_Neutral);
 
     tracks.push(new THREE.QuaternionKeyframeTrack(`${shoulderR.name}.quaternion`, idleTimes, [
         ...qR0.toArray(), ...qR1.toArray(), ...qR2.toArray(), ...qR3.toArray(), ...qR4.toArray()
